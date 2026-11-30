@@ -2,7 +2,6 @@ import pytest
 from pages.header_page import HeaderPage
 from pages.main_page import MainPage
 
-URL = "http://10.212.41.182:8081"
 
 @pytest.mark.parametrize(
     ("cur_name", "cur_symbol"),
@@ -11,8 +10,8 @@ URL = "http://10.212.41.182:8081"
         pytest.param("USD", "$")
     ]
 )
-def test_change_currency(browser, cur_name, cur_symbol):
-    browser.get(URL)
+def test_change_currency(browser, base_url, cur_name, cur_symbol):
+    browser.get(base_url)
     header_page = HeaderPage(browser)
     main_page = MainPage(browser)
 

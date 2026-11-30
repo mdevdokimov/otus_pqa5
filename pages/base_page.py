@@ -1,13 +1,10 @@
-from selenium.common.exceptions import ElementClickInterceptedException, TimeoutException
-from selenium.webdriver.common.by import By
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.wait import WebDriverWait
 
 
 class BasePage:
     TIMEOUT = 15
-
-    SUCCESS_ALERT = (By.CSS_SELECTOR, ".alert-success")
 
     def __init__(self, driver):
         self.driver = driver
@@ -29,13 +26,9 @@ class BasePage:
         field.clear()
         field.send_keys(text)
 
-    def is_visible(self, locator):
+    def is_visible(self, locator, timeout: int = 3) -> bool:
         try:
-            self.wait.until(EC.visibility_of_element_located(locator))
+            WebDriverWait(self.driver, timeout).until(EC.visibility_of_element_located(locator))
             return True
         except TimeoutException:
             return False
-
-    def click_link_in_success_alert(self, link_text):
-        alert = self.find(self.SUCCESS_ALERT)
-        alert.find_element(By.LINK_TEXT, link_text).click()

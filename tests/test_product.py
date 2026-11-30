@@ -8,11 +8,14 @@ SHOP_URL = "http://10.212.41.182:8081"
 ADMIN_URL = f"{SHOP_URL}/administration"
 
 @pytest.fixture
-def logged_admin(browser):
-    browser.get(URL)
+def logged_admin(browser, base_url):
+    admin_url = f"{base_url}/administration"
+    browser.get(admin_url)
     admin_page = AdminPage(browser)
     admin_page.login()
     yield admin_page
+    if "/administration" not in browser.current_url:
+        browser.get(admin_url)
     admin_page.logout()
 
 
@@ -43,7 +46,7 @@ def logged_admin(browser):
     admin_page.logout()
 
 
-def test_add_new_product(browser, logged_admin, product_data):
+def test_add_new_product(browser, base_url, logged_admin, product_data):
     logged_admin.add_new_product(
         name=product_data["name"],
         description=product_data["description"],
@@ -58,21 +61,21 @@ def test_add_new_product(browser, logged_admin, product_data):
     )
 
     # Переходим на главную страницу магазина и проверяем блок New products
-    browser.get(SHOP_URL)
+    browser.get(base_url)
     main_page = MainPage(browser)
 
     assert main_page.is_product_in_new_products(product_data["name"]), (
         f"Товар '{product_data['name']}' не появился в блоке New products на главной странице"
     )
 
-def test_del_product(browser, logged_admin, product_data):
+def test_del_product(browser, base_url, logged_admin, product_data):
     logged_admin.del_new_product(product_data["name"])
 
     assert not logged_admin.is_product_present(product_data["name"]), (
         f"Товар '{product_data['name']}' остался в списке админки после удаления"
     )
 
-    browser.get(SHOP_URL)
+    browser.get(base_url)
     main_page = MainPage(browser)
 
     assert not main_page.is_product_in_new_products(product_data["name"]), (

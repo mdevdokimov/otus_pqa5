@@ -3,7 +3,6 @@ import pytest
 from pages.header_page import HeaderPage
 from pages.registration_page import RegPage
 
-URL = "http://10.212.41.182:8081/registration"
 
 @pytest.fixture
 def user_data():
@@ -16,8 +15,8 @@ def user_data():
         "birthday": "11/11/2011",
         "gender": "Mr"
     }
-def test_new_user(browser, user_data):
-    browser.get(URL)
+def test_new_user(browser, base_url, user_data):
+    browser.get(f"{base_url}/registration")
 
     reg_page = RegPage(browser)
     header_page = HeaderPage(browser)
