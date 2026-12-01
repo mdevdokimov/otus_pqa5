@@ -34,18 +34,6 @@ def product_data():
         "image_path": str(image_path.resolve()),
     }
 
-@pytest.fixture
-def logged_admin(browser):
-    browser.get(ADMIN_URL)
-    admin_page = AdminPage(browser)
-    admin_page.login()
-    yield admin_page
-    # Перед выходом возвращаемся в админку на случай, если тест открывал витрину магазина
-    if "/administration" not in browser.current_url:
-        browser.get(ADMIN_URL)
-    admin_page.logout()
-
-
 def test_add_new_product(browser, base_url, logged_admin, product_data):
     logged_admin.add_new_product(
         name=product_data["name"],
