@@ -2,6 +2,7 @@ from datetime import datetime
 from pathlib import Path
 import logging
 import pytest
+import allure
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options as ChromeOptions
 from selenium.webdriver.firefox.options import Options as FirefoxOptions
@@ -31,6 +32,7 @@ def browser(request):
 
     elif browser_name == "firefox":
         options = FirefoxOptions()
+        options.add_argument("--headless")
         options.add_argument("--width=1920")
         options.add_argument("--height=1080")
         options.binary_location = "/snap/firefox/current/usr/lib/firefox/firefox"
@@ -41,3 +43,29 @@ def browser(request):
 
     yield b_driver
     b_driver.quit()
+
+
+@pytest.hookimpl(tryfirst=True, hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    rep = outcome.get_result()
+
+    if rep.when in ("setup", "call") and rep.failed:
+        driver = item.funcargs.get("browser")
+        if driver:
+            screenshots_dir = Path("screenshots")
+            screenshots_dir.mkdir(exist_ok=True)
+
+            timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+            safe_test_name = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in item.name)
+            file_path = screenshots_dir / f"{safe_test_name}_{timestamp}.png"
+
+            png_bytes = driver.get_screenshot_as_png()
+            file_path.write_bytes(png_bytes)
+
+            allure.attach(
+                png_bytes,
+                name=f"Скриншот при падении ({safe_test_name})",
+                attachment_type=allure.attachment_type.PNG,
+            )
+            logging.getLogger("pytest").error(f"Тест упал. Скриншот сохранен: {file_path}")

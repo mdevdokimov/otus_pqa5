@@ -1,4 +1,5 @@
 import os
+import allure
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -18,8 +19,6 @@ class AdminPage(BasePage):
     LOGOUT_LINK = (By.ID, "header_logout")
 
     # Навигация и создание товара
-    QUICK_ACCESS_BTN = (By.ID, "quick_select")
-    QUICK_NEW_PRODUCT_LINK = (By.CSS_SELECTOR, "#header_quick a.new-product-button")
     CATALOG_MENU = (By.CSS_SELECTOR, "#subtab-AdminCatalog > a")
     PRODUCTS_SUBMENU = (By.CSS_SELECTOR, "#subtab-AdminProducts > a")
     CREATE_PRODUCT_IFRAME = (By.CSS_SELECTOR, "iframe[src*='products-v2/create']")
@@ -54,9 +53,12 @@ class AdminPage(BasePage):
     CONFIRM_DELETE_BTN = (
         By.XPATH,
         "//div[contains(@class, 'modal') and contains(@class, 'show')]"
-        "//button[contains(@class, 'btn-danger') or contains(normalize-space(), 'Delete')]"
+        "//*[self::button or self::a][contains(@class, 'btn-danger') or contains(normalize-space(), 'Delete') or contains(normalize-space(), 'Yes')]"
     )
 
+    NEW_PRODUCT_BTN = (By.ID, "page-header-desc-configuration-add")
+
+    @allure.step("Авторизоваться в админ-панели под '{email}'")
     def login(self, email: str = ADM_LOGIN, password: str = ADM_PASS):
         self.logger.info(f"Авторизация в админ-панели под '{email}'")
         self.fill(self.EMAIL_INPUT, email)
@@ -65,13 +67,14 @@ class AdminPage(BasePage):
         self.find(self.EMPLOYEE_AVATAR)
         self.logger.info("Вход в админ-панель выполнен успешно")
 
+    @allure.step("Выйти из админ-панели")
     def logout(self):
         self.logger.info("Выход из админ-панели")
         self.driver.switch_to.default_content()
-        self.click(self.EMPLOYEE_AVATAR)
-        self.click(self.LOGOUT_LINK)
+        self.driver.execute_script("document.getElementById('header_logout').click();")
         self.find(self.SUBMIT_LOGIN_BTN)
 
+    @allure.step("Открыть раздел Catalog -> Products")
     def open_products_page(self):
         self.logger.info("Переход в раздел Catalog -> Products")
         if not self.is_visible(self.PRODUCTS_SUBMENU):
@@ -79,6 +82,7 @@ class AdminPage(BasePage):
             ActionChains(self.driver).move_to_element(catalog_elem).click().perform()
         self.click(self.PRODUCTS_SUBMENU)
 
+    @allure.step("Загрузить изображение товара")
     def upload_product_image(self, image_path: str):
         abs_path = os.path.abspath(image_path)
         self.logger.info(f"Загрузка изображения товара: {abs_path}")
@@ -91,6 +95,7 @@ class AdminPage(BasePage):
         self.find(self.UPLOADED_IMAGE_PREVIEW)
         self.logger.info("Изображение успешно загружено")
 
+    @allure.step("Создать новый товар '{name}' (цена: {price}, остаток: {stocks})")
     def add_new_product(
         self,
         name: str,
@@ -102,14 +107,17 @@ class AdminPage(BasePage):
         online: bool = True,
     ):
         self.logger.info(f"Создание нового товара '{name}' (цена: {price}, остаток: {stocks})")
-        self.click(self.QUICK_ACCESS_BTN)
-        self.click(self.QUICK_NEW_PRODUCT_LINK)
+        self.open_products_page()
+        self.click(self.NEW_PRODUCT_BTN)
 
         self.wait.until(EC.frame_to_be_available_and_switch_to_it(self.CREATE_PRODUCT_IFRAME))
         try:
-            self.click(self.MODAL_CREATE_PRODUCT_BTN)
+            create_btn = self.wait.until(EC.presence_of_element_located(self.MODAL_CREATE_PRODUCT_BTN))
+            self.driver.execute_script("arguments[0].click();", create_btn)
         finally:
             self.driver.switch_to.default_content()
+
+        self.wait.until(EC.url_contains("/edit"))
 
         self._clear_and_type(self.PRODUCT_NAME_INPUT, name)
         self._fill_tinymce(self.SUMMARY_IFRAME, summary)
@@ -138,6 +146,7 @@ class AdminPage(BasePage):
         self._wait_for_success_alert("Successful update")
         self.logger.info(f"Товар '{name}' успешно сохранен")
 
+    @allure.step("Проверить наличие товара '{name}' в каталоге админки")
     def is_product_present(self, name: str) -> bool:
         self.logger.info(f"Поиск товара '{name}' в каталоге")
         self.open_products_page()
@@ -151,11 +160,15 @@ class AdminPage(BasePage):
         search_field.clear()
         search_field.send_keys(name, Keys.ENTER)
 
+        # Ждем, пока таблица применит фильтр (появится кнопка Reset)
+        self.is_visible(self.RESET_FILTER_BTN, timeout=5)
+
         product_locator = (By.XPATH, f"//table//td[contains(normalize-space(), '{name}')]")
         found = self.is_visible(product_locator)
         self.logger.info(f"Результат поиска товара '{name}': {found}")
         return found
 
+    @allure.step("Удалить товар '{name}' из каталога")
     def del_new_product(self, name: str):
         self.logger.info(f"Удаление товара '{name}'")
         if not self.is_product_present(name):
@@ -163,8 +176,14 @@ class AdminPage(BasePage):
             raise AssertionError(f"Товар '{name}' не найден в списке для удаления")
 
         self.click(self.PRODUCT_ROW_ACTIONS)
-        self.click(self.DELETE_PRODUCT_ACTION)
-        self.click(self.CONFIRM_DELETE_BTN)
+
+        # Нативный клик по пункту Delete (без scrollIntoView и без JS arguments)
+        delete_item = self.wait.until(EC.element_to_be_clickable(self.DELETE_PRODUCT_ACTION))
+        delete_item.click()
+
+        confirm_btn = self.wait.until(EC.element_to_be_clickable(self.CONFIRM_DELETE_BTN))
+        confirm_btn.click()
+
         self._wait_for_success_alert("Successful deletion")
         self.logger.info(f"Товар '{name}' успешно удален")
 

@@ -1,3 +1,4 @@
+import allure
 from selenium.webdriver.common.by import By
 from pages.base_page import BasePage
 from selenium.webdriver.support import expected_conditions as EC
@@ -27,6 +28,7 @@ class RegPage(BasePage):
         if not element.is_selected():
             self.driver.execute_script("arguments[0].click();", element)
 
+    @allure.step("Зарегистрировать нового покупателя: {first_name} {last_name} ({email})")
     def new_customer(
         self,
         first_name,

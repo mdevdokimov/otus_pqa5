@@ -17,7 +17,7 @@ class BasePage:
         return self.wait.until(EC.visibility_of_element_located(locator))
 
     def find_all(self, locator):
-        self.logger.info(f"Клик по элементу: {locator}")
+        self.logger.debug(f"Поиск списка элементов: {locator}")
         return self.wait.until(EC.presence_of_all_elements_located(locator))
 
     def click(self, locator):

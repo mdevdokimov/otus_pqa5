@@ -1,11 +1,10 @@
 from pathlib import Path
 import time
 import pytest
+import allure
 from pages.administration_page import AdminPage
 from pages.main_page import MainPage
 
-SHOP_URL = "http://10.212.41.182:8081"
-ADMIN_URL = f"{SHOP_URL}/administration"
 
 @pytest.fixture
 def logged_admin(browser, base_url):
@@ -34,6 +33,9 @@ def product_data():
         "image_path": str(image_path.resolve()),
     }
 
+@allure.feature("Админ-панель: Каталог")
+@allure.story("Управление товарами")
+@allure.title("Добавление нового товара с изображением и проверка на витрине")
 def test_add_new_product(browser, base_url, logged_admin, product_data):
     logged_admin.add_new_product(
         name=product_data["name"],
@@ -48,14 +50,17 @@ def test_add_new_product(browser, base_url, logged_admin, product_data):
         f"Товар '{product_data['name']}' не отображается в каталоге админки"
     )
 
-    # Переходим на главную страницу магазина и проверяем блок New products
-    browser.get(base_url)
+    with allure.step("Перейти на главную страницу витрины"):
+        browser.get(base_url)
     main_page = MainPage(browser)
 
     assert main_page.is_product_in_new_products(product_data["name"]), (
         f"Товар '{product_data['name']}' не появился в блоке New products на главной странице"
     )
 
+@allure.feature("Админ-панель: Каталог")
+@allure.story("Управление товарами")
+@allure.title("Удаление товара из админки и проверка его исчезновения с витрины")
 def test_del_product(browser, base_url, logged_admin, product_data):
     logged_admin.del_new_product(product_data["name"])
 
@@ -63,7 +68,8 @@ def test_del_product(browser, base_url, logged_admin, product_data):
         f"Товар '{product_data['name']}' остался в списке админки после удаления"
     )
 
-    browser.get(base_url)
+    with allure.step("Перейти на главную страницу витрины"):
+        browser.get(base_url)
     main_page = MainPage(browser)
 
     assert not main_page.is_product_in_new_products(product_data["name"]), (
