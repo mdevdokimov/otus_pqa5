@@ -1,3 +1,6 @@
+from datetime import datetime
+from pathlib import Path
+import logging
 import pytest
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options as ChromeOptions
@@ -28,7 +31,6 @@ def browser(request):
 
     elif browser_name == "firefox":
         options = FirefoxOptions()
-        options.add_argument("--headless")
         options.add_argument("--width=1920")
         options.add_argument("--height=1080")
         options.binary_location = "/snap/firefox/current/usr/lib/firefox/firefox"

@@ -58,18 +58,22 @@ class AdminPage(BasePage):
     )
 
     def login(self, email: str = ADM_LOGIN, password: str = ADM_PASS):
+        self.logger.info(f"Авторизация в админ-панели под '{email}'")
         self.fill(self.EMAIL_INPUT, email)
         self.fill(self.PASSWD_INPUT, password)
         self.click(self.SUBMIT_LOGIN_BTN)
         self.find(self.EMPLOYEE_AVATAR)
+        self.logger.info("Вход в админ-панель выполнен успешно")
 
     def logout(self):
+        self.logger.info("Выход из админ-панели")
         self.driver.switch_to.default_content()
         self.click(self.EMPLOYEE_AVATAR)
         self.click(self.LOGOUT_LINK)
         self.find(self.SUBMIT_LOGIN_BTN)
 
     def open_products_page(self):
+        self.logger.info("Переход в раздел Catalog -> Products")
         if not self.is_visible(self.PRODUCTS_SUBMENU):
             catalog_elem = self.find(self.CATALOG_MENU)
             ActionChains(self.driver).move_to_element(catalog_elem).click().perform()
@@ -77,12 +81,15 @@ class AdminPage(BasePage):
 
     def upload_product_image(self, image_path: str):
         abs_path = os.path.abspath(image_path)
+        self.logger.info(f"Загрузка изображения товара: {abs_path}")
         if not os.path.exists(abs_path):
+            self.logger.error(f"Файл изображения не найден: {abs_path}")
             raise FileNotFoundError(f"Файл изображения не найден: {abs_path}")
 
         file_input = self.wait.until(EC.presence_of_element_located(self.IMAGE_FILE_INPUT))
         file_input.send_keys(abs_path)
         self.find(self.UPLOADED_IMAGE_PREVIEW)
+        self.logger.info("Изображение успешно загружено")
 
     def add_new_product(
         self,
@@ -94,6 +101,7 @@ class AdminPage(BasePage):
         image_path: str | None = None,
         online: bool = True,
     ):
+        self.logger.info(f"Создание нового товара '{name}' (цена: {price}, остаток: {stocks})")
         self.click(self.QUICK_ACCESS_BTN)
         self.click(self.QUICK_NEW_PRODUCT_LINK)
 
@@ -128,8 +136,10 @@ class AdminPage(BasePage):
         )
         save_btn.click()
         self._wait_for_success_alert("Successful update")
+        self.logger.info(f"Товар '{name}' успешно сохранен")
 
-    def is_product_present(self, name: str):
+    def is_product_present(self, name: str) -> bool:
+        self.logger.info(f"Поиск товара '{name}' в каталоге")
         self.open_products_page()
 
         if self.is_visible(self.RESET_FILTER_BTN):
@@ -142,16 +152,21 @@ class AdminPage(BasePage):
         search_field.send_keys(name, Keys.ENTER)
 
         product_locator = (By.XPATH, f"//table//td[contains(normalize-space(), '{name}')]")
-        return self.is_visible(product_locator)
+        found = self.is_visible(product_locator)
+        self.logger.info(f"Результат поиска товара '{name}': {found}")
+        return found
 
     def del_new_product(self, name: str):
+        self.logger.info(f"Удаление товара '{name}'")
         if not self.is_product_present(name):
+            self.logger.error(f"Товар '{name}' не найден для удаления")
             raise AssertionError(f"Товар '{name}' не найден в списке для удаления")
 
         self.click(self.PRODUCT_ROW_ACTIONS)
         self.click(self.DELETE_PRODUCT_ACTION)
         self.click(self.CONFIRM_DELETE_BTN)
         self._wait_for_success_alert("Successful deletion")
+        self.logger.info(f"Товар '{name}' успешно удален")
 
     def _wait_for_success_alert(self, message: str):
         alert_locator = (
@@ -178,6 +193,7 @@ class AdminPage(BasePage):
             self.driver.switch_to.default_content()
 
     def _enable_online_switch(self):
+        self.logger.debug("Включение переключателя Online")
         radio = self.wait.until(EC.presence_of_element_located(self.ONLINE_RADIO))
         if not radio.is_selected():
             self.driver.execute_script("arguments[0].click();", radio)

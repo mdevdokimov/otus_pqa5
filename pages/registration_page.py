@@ -38,6 +38,7 @@ class RegPage(BasePage):
         receive_offers: bool = True,
         newsletter: bool = True
     ):
+        self.logger.info(f"Регистрация нового покупателя: {first_name} {last_name} ({email})")
         gender_locator = self.SOCIAL_TITLE_MR if gender == "Mr" else self.SOCIAL_TITLE_MRS
         self._select_hidden_input(gender_locator)
 
@@ -56,4 +57,5 @@ class RegPage(BasePage):
         self._select_hidden_input(self.PRIVACY)
 
         self.click(self.SAVE_BUT)
+        self.logger.info("Форма регистрации отправлена")
 
