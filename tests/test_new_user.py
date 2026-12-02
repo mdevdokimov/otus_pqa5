@@ -38,8 +38,6 @@ def test_new_user(browser, base_url, user_data):
 
     expected_name = f"{user_data['first_name']} {user_data['last_name']}"
 
-    # print(expected_name)
-    # print(header_page.get_logged_user_name())
     assert header_page.is_user_logged_in(expected_name), (
         f"Пользователь {expected_name} не авторизован после регистрации"
     )

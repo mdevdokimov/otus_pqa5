@@ -19,10 +19,6 @@ class RegPage(BasePage):
     PRIVACY = (By.NAME, "customer_privacy")
     SAVE_BUT = (By.CSS_SELECTOR, "#customer-form > footer > button")
 
-    # ted@dd.com
-    # dsfkJd @34j
-    # 11/11/2011
-
     def _select_hidden_input(self, locator):
         element = self.wait.until(EC.presence_of_element_located(locator))
         if not element.is_selected():
