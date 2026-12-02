@@ -1,4 +1,5 @@
 import time
+import allure
 import pytest
 from pages.header_page import HeaderPage
 from pages.registration_page import RegPage
@@ -15,8 +16,13 @@ def user_data():
         "birthday": "11/11/2011",
         "gender": "Mr"
     }
+
+@allure.feature("Пользователи")
+@allure.story("Регистрация и выход")
+@allure.title("Регистрация нового покупателя и проверка авторизации")
 def test_new_user(browser, base_url, user_data):
-    browser.get(f"{base_url}/registration")
+    with allure.step("Открыть страницу регистрации"):
+        browser.get(f"{base_url}/registration")
 
     reg_page = RegPage(browser)
     header_page = HeaderPage(browser)
@@ -32,8 +38,6 @@ def test_new_user(browser, base_url, user_data):
 
     expected_name = f"{user_data['first_name']} {user_data['last_name']}"
 
-    # print(expected_name)
-    # print(header_page.get_logged_user_name())
     assert header_page.is_user_logged_in(expected_name), (
         f"Пользователь {expected_name} не авторизован после регистрации"
     )

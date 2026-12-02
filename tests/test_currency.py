@@ -1,8 +1,11 @@
+import allure
 import pytest
 from pages.header_page import HeaderPage
 from pages.main_page import MainPage
 
-
+@allure.feature("Витрина магазина")
+@allure.story("Переключение валюты")
+@allure.title("Смена валюты на {cur_name} ({cur_symbol})")
 @pytest.mark.parametrize(
     ("cur_name", "cur_symbol"),
     [
@@ -11,7 +14,8 @@ from pages.main_page import MainPage
     ]
 )
 def test_change_currency(browser, base_url, cur_name, cur_symbol):
-    browser.get(base_url)
+    with allure.step(f"Открыть главную страницу {base_url}"):
+        browser.get(base_url)
     header_page = HeaderPage(browser)
     main_page = MainPage(browser)
 
