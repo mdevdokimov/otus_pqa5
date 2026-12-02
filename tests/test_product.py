@@ -24,10 +24,9 @@ def product_data():
     image_path = Path(__file__).parent / "test.webp"
 
     return {
-        # Короткое название (до 25 символов), чтобы оно не обрезалось многоточием на карточке витрины
         "name": f"Test Mug {unique_id}",
         "summary": "Short summary for automated test product.",
-        "description": "Full detailed description for automated test product in PrestaShop 8.2.",
+        "description": "Full detailed description for automated test product",
         "price": "25.50",
         "stocks": "10",
         "image_path": str(image_path.resolve()),

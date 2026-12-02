@@ -9,6 +9,7 @@ __pycache__/
 screenshots/
 allure-results/
 allure-report/
+logs/
 
 # Distribution / packaging
 .Python
