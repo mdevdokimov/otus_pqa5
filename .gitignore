@@ -6,6 +6,11 @@ __pycache__/
 # C extensions
 *.so
 
+screenshots/
+allure-results/
+allure-report/
+logs/
+
 # Distribution / packaging
 .Python
 build/
