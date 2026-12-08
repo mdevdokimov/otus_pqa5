@@ -1,10 +1,11 @@
 import logging
+from abc import ABC, abstractmethod
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.wait import WebDriverWait
 
 
-class BasePage:
+class BasePage(ABC):
     TIMEOUT = 15
 
     def __init__(self, driver):
