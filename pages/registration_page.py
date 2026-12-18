@@ -1,3 +1,4 @@
+import allure
 from selenium.webdriver.common.by import By
 from pages.base_page import BasePage
 from selenium.webdriver.support import expected_conditions as EC
@@ -18,15 +19,12 @@ class RegPage(BasePage):
     PRIVACY = (By.NAME, "customer_privacy")
     SAVE_BUT = (By.CSS_SELECTOR, "#customer-form > footer > button")
 
-    # ted@dd.com
-    # dsfkJd @34j
-    # 11/11/2011
-
     def _select_hidden_input(self, locator):
         element = self.wait.until(EC.presence_of_element_located(locator))
         if not element.is_selected():
             self.driver.execute_script("arguments[0].click();", element)
 
+    @allure.step("Зарегистрировать нового покупателя: {first_name} {last_name} ({email})")
     def new_customer(
         self,
         first_name,
@@ -38,6 +36,7 @@ class RegPage(BasePage):
         receive_offers: bool = True,
         newsletter: bool = True
     ):
+        self.logger.info(f"Регистрация нового покупателя: {first_name} {last_name} ({email})")
         gender_locator = self.SOCIAL_TITLE_MR if gender == "Mr" else self.SOCIAL_TITLE_MRS
         self._select_hidden_input(gender_locator)
 
@@ -56,4 +55,5 @@ class RegPage(BasePage):
         self._select_hidden_input(self.PRIVACY)
 
         self.click(self.SAVE_BUT)
+        self.logger.info("Форма регистрации отправлена")
 
