@@ -1,0 +1,251 @@
+version: '3.9'
+
+services:
+  # ==================== ПРОФИЛЬ: SHOP  ====================
+  db:
+    image: mysql:5.7
+    container_name: mysql_db
+    profiles: ["shop"]
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: admin
+      MYSQL_DATABASE: prestashop
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-padmin"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - prestashop_network
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin
+    profiles: ["shop"]
+    restart: unless-stopped
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: admin
+    ports:
+      - "8888:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - prestashop_network
+
+  prestashop:
+    image: prestashop/prestashop:8.2.7
+    container_name: prestashop
+    profiles: ["shop"]
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      DB_SERVER: db
+      DB_NAME: prestashop
+      DB_USER: root
+      DB_PASSWD: admin
+      PS_INSTALL_AUTO: "1"
+      PS_LANGUAGE: "en"
+      PS_COUNTRY: "US"
+      ADMIN_MAIL: "admin@example.com"
+      ADMIN_PASSWD: "Admin123!"
+      PS_FOLDER_ADMIN: "administration"
+      PS_FOLDER_INSTALL: "install"
+      PS_DOMAIN: "prestashop:8081"
+    command: >
+      sh -lc '
+        grep -q "Listen 8081" /etc/apache2/ports.conf || echo "Listen 8081" >> /etc/apache2/ports.conf;
+        sed -i "s/<VirtualHost \*:80>/<VirtualHost *:80 *:8081>/g" /etc/apache2/sites-available/000-default.conf;
+        exec /tmp/docker_run.sh
+      '
+    volumes:
+      - ps_data:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    networks:
+      - prestashop_network
+      - selenoid1
+      - selenoid2
+
+
+  prestashop_postinstall:
+    image: alpine:3.19
+    container_name: prestashop_postinstall
+    profiles: ["shop"]
+    restart: "no"
+    depends_on:
+      - prestashop
+      - db
+    volumes:
+      - ps_data:/var/www/html
+    command: >
+      sh -lc '
+        apk add --no-cache curl mariadb-client >/dev/null 2>&1 || true;
+        echo "Waiting for PrestaShop HTTP to respond...";
+        until curl -fsS http://prestashop/ >/dev/null; do sleep 5; done;
+        echo "Waiting for config to exist...";
+        until [ -f /var/www/html/config/settings.inc.php ] || [ -f /var/www/html/app/config/parameters.php ]; do sleep 2; done;
+        echo "Extra grace period...";
+        sleep 15;
+        echo "Updating shop URL and disabling canonical redirect in DB...";
+        mysql -h db -uroot -padmin prestashop -e "UPDATE ps_shop_url SET domain=\"prestashop:8081\", domain_ssl=\"prestashop:8081\"; UPDATE ps_configuration SET value=\"0\" WHERE name=\"PS_CANONICAL_REDIRECT\";";
+        echo "Removing install folders, .htaccess and cache...";
+        rm -f /var/www/html/.htaccess || true;
+        rm -rf /var/www/html/install /var/www/html/install-dev || true;
+        rm -rf /var/www/html/var/cache/* || true;
+        echo "Done."
+      '
+    networks:
+      - prestashop_network
+
+
+  # ==================== ПРОФИЛЬ: SELENOID  ====================
+  chrome_image:
+    image: selenoid/chrome:128.0
+    profiles: ["selenoid"]
+    pull_policy: missing
+    entrypoint: ["echo", "ok"]
+
+  firefox_image:
+    image: selenoid/firefox:125.0
+    profiles: ["selenoid"]
+    pull_policy: missing
+    entrypoint: ["echo", "ok"]
+
+  selenoid1:
+    image: aerokube/selenoid:1.11.3
+    hostname: selenoid1
+    profiles: ["selenoid"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./browsers.json:/etc/selenoid/browsers.json:ro
+    networks:
+      - selenoid1
+    environment:
+      - DOCKER_API_VERSION=1.44
+    command: -container-network=selenoid1
+    depends_on:
+      chrome_image:
+        condition: service_completed_successfully
+      firefox_image:
+        condition: service_completed_successfully
+
+  selenoid2:
+    image: aerokube/selenoid:1.11.3
+    hostname: selenoid2
+    profiles: ["selenoid"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./browsers.json:/etc/selenoid/browsers.json:ro
+    networks:
+      - selenoid2
+    environment:
+      - DOCKER_API_VERSION=1.44
+    command: -container-network=selenoid2
+    depends_on:
+      chrome_image:
+        condition: service_completed_successfully
+      firefox_image:
+        condition: service_completed_successfully
+
+  ggr:
+    image: aerokube/ggr:1.7.2
+    hostname: ggr
+    profiles: ["selenoid"]
+    networks:
+      - selenoid1
+      - selenoid2
+    depends_on:
+      - selenoid1
+      - selenoid2
+    volumes:
+      - ./grid-router:/etc/grid-router:ro
+    command: -guests-allowed -guests-quota "test" -verbose
+
+  ggr_ui:
+    image: aerokube/ggr-ui:1.2.0
+    hostname: ggr_ui
+    profiles: ["selenoid"]
+    volumes:
+      - ./grid-router/quota:/etc/grid-router/quota:ro
+    networks:
+      - selenoid1
+      - selenoid2
+    depends_on:
+      - selenoid1
+      - selenoid2
+
+  selenoid_ui:
+    image: aerokube/selenoid-ui:1.10.11
+    hostname: selenoid_ui
+    profiles: ["selenoid"]
+    command: --selenoid-uri http://ggr_ui:8888
+    networks:
+      - selenoid1
+    depends_on:
+      - ggr_ui
+
+  nginx:
+    image: nginx:latest
+    profiles: ["selenoid"]
+    ports:
+      - 80:80
+    volumes:
+      - ./nginx/selenoid.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - selenoid1
+    depends_on:
+      - ggr
+      - selenoid_ui
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/status || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  # ==================== ПРОФИЛЬ: TESTS  ====================
+  tests:
+    build:
+      context: .
+    profiles: ["tests"]
+    volumes:
+      - ./screenshots:/app/screenshots
+      - ./allure-results:/app/allure-results
+    networks:
+      - selenoid1
+    command: ["--browser=chrome", "--url=http://prestashop:8081", "--selenoid=http://nginx/wd/hub"]
+    depends_on:
+      prestashop_postinstall:
+        condition: service_completed_successfully
+        required: false
+      nginx:
+        condition: service_healthy
+        required: false
+
+networks:
+  prestashop_network:
+  selenoid1:
+    name: selenoid1
+  selenoid2:
+    name: selenoid2
+
+volumes:
+  db_data:
+    driver: local
+  ps_data:
+    driver: local
