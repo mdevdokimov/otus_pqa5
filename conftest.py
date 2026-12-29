@@ -1,6 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 import logging
+import os
 import pytest
 import allure
 from selenium import webdriver
@@ -9,8 +10,21 @@ from selenium.webdriver.firefox.options import Options as FirefoxOptions
 
 
 def pytest_addoption(parser):
-    parser.addoption("--browser", default="chrome", help="Browser to run tests (chrome or firefox)")
-    parser.addoption("--url", default="http://10.212.41.182:8081", help="Base URL of the PrestaShop store")
+    parser.addoption(
+        "--browser",
+        default="chrome",
+        help="Browser to run tests (chrome or firefox)",
+    )
+    parser.addoption(
+        "--url",
+        default="http://prestashop",
+        help="Base URL of the PrestaShop store",
+    )
+    parser.addoption(
+        "--selenoid",
+        default="http://nginx/wd/hub",
+        help="Selenoid/GGR hub URL or 'local' for local browser execution",
+    )
 
 
 @pytest.fixture(scope="session")
@@ -21,25 +35,52 @@ def base_url(request) -> str:
 @pytest.fixture
 def browser(request):
     browser_name = request.config.getoption("browser")
+    selenoid_url = request.config.getoption("selenoid")
+    is_local = selenoid_url.lower() == "local"
 
     if browser_name == "chrome":
         options = ChromeOptions()
-        options.add_argument("--headless")
-        options.add_argument("--no-sandbox")
-        options.add_argument("--disable-dev-shm-usage")
-        options.add_argument("--window-size=1920,1080")
-        b_driver = webdriver.Chrome(options=options)
+        if is_local:
+            options.add_argument("--headless")
+            options.add_argument("--no-sandbox")
+            options.add_argument("--disable-dev-shm-usage")
+            options.add_argument("--window-size=1920,1080")
+            b_driver = webdriver.Chrome(options=options)
+        else:
+            options.browser_version = "128.0"
+            options.add_argument("--window-size=1920,1080")
 
     elif browser_name == "firefox":
         options = FirefoxOptions()
-        options.add_argument("--headless")
-        options.add_argument("--width=1920")
-        options.add_argument("--height=1080")
-        options.binary_location = "/snap/firefox/current/usr/lib/firefox/firefox"
-        b_driver = webdriver.Firefox(options=options)
+        if is_local:
+            options.add_argument("--headless")
+            options.add_argument("--width=1920")
+            options.add_argument("--height=1080")
+            snap_firefox = "/snap/firefox/current/usr/lib/firefox/firefox"
+            if os.path.exists(snap_firefox):
+                options.binary_location = snap_firefox
+            b_driver = webdriver.Firefox(options=options)
+        else:
+            options.browser_version = "125.0"
+            options.add_argument("--width=1920")
+            options.add_argument("--height=1080")
 
     else:
         raise ValueError(f"Unsupported browser: {browser_name}. Use 'chrome' or 'firefox'.")
+
+    if not is_local:
+        options.set_capability(
+            "selenoid:options",
+            {
+                "name": request.node.name,
+                "enableVNC": True,
+                "enableVideo": False,
+            },
+        )
+        b_driver = webdriver.Remote(
+            command_executor=selenoid_url,
+            options=options,
+        )
 
     yield b_driver
     b_driver.quit()
